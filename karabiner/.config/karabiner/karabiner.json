@@ -94,7 +94,7 @@
                                 "to": [
                                     {
                                         "software_function": {
-                                            "open_application": { "bundle_identifier": "company.thebrowser.Browser" }
+                                            "open_application": { "bundle_identifier": "company.thebrowser.dia" }
                                         },
                                         "repeat": false
                                     }
@@ -257,12 +257,12 @@
                                         "value": 1
                                     }
                                 ],
-                                "description": "space+n -> new Arc window (opens on Arc's space)",
+                                "description": "space+n -> new Dia window (opens on Dia's space)",
                                 "from": {
                                     "key_code": "n",
                                     "modifiers": { "optional": ["any"] }
                                 },
-                                "to": [{ "shell_command": "osascript -e 'tell application \"Arc\" to make new window'" }],
+                                "to": [{ "shell_command": "osascript -e 'tell application \"Dia\" to make new window'" }],
                                 "type": "basic"
                             },
                             {
@@ -527,7 +527,7 @@
                         ]
                     },
                     {
-                        "description": "Hyper Key Tab Navigation (Cmd+Option+Up / Cmd+Option+Down — Arc)",
+                        "description": "Hyper Key Tab Navigation (Cmd+Option+Up / Cmd+Option+Down — Dia)",
                         "manipulators": [
                             {
                                 "conditions": [

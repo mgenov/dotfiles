@@ -48,7 +48,13 @@ rex.bind("cmd+shift+[KeyH]", "client.tab.previous")
 rex.bind("cmd+shift+[KeyL]", "client.tab.next")
 rex.bind("cmd+shift+[KeyJ]", "session.next")
 rex.bind("cmd+shift+[KeyK]", "session.previous")
-rex.bind("cmd+shift+[Semicolon]", "session.back")
+-- Steps back through wherever focus was before, across panes, tabs and
+-- sessions alike; Rex has no action that goes back by session only.
+rex.bind("cmd+shift+[Semicolon]", "client.navigate.back")
+-- Rex's default for closing a tab is cmd+alt+w, which the Corne cannot type:
+-- alt is the Q+W combo there, so W is never free while alt is held. X follows
+-- tmux's kill-window key.
+rex.bind("cmd+shift+[KeyX]", "client.tab.close")
 
 -- ── Resize ──────────────────────────────────────────────────────────────────
 -- Rex has no key-repeat timer, so resizing is a mode: h/j/k/l resize until
