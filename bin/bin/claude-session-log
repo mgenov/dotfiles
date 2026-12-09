@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Claude Code hook: keeps today's daily note listing the agent sessions.
+
+Runs on the Stop event, i.e. every time an agent finishes a turn, and keeps
+one line per session under "## Sessions" in the daily note (`--scan` instead
+rebuilds the lines of all sessions active today):
+
+    - 16:42 dotfiles · [Review comments for nvim](claude:<session id>)
+
+The time is the session's last activity that day. The link target carries the
+session id, which is what the notes keymap in nvim resumes the session from.
+
+A hook must never get in the agent's way, so every failure is swallowed.
+"""
+
+import datetime
+import fcntl
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+VAULT = Path(os.environ.get("NOTES_VAULT", "~/work/notes")).expanduser()
+HEADING = "## Sessions"
+
+
+def session_title(transcript: Path) -> str:
+    """The session's current name: one I gave it wins over the generated one."""
+    titles = {}
+    with transcript.open("rb") as f:
+        for line in f:
+            # Title records are rare; skip decoding the megabytes of messages.
+            if b'Title"' not in line[:200]:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            for key in ("customTitle", "aiTitle"):
+                if record.get(key):
+                    titles[key] = record[key]
+    return titles.get("customTitle") or titles.get("aiTitle") or "untitled session"
+
+
+def daily_note(today: str) -> Path:
+    note = VAULT / "daily" / f"{today}.md"
+    if not note.exists():
+        template = VAULT / "templates" / "daily.md"
+        text = template.read_text() if template.exists() else "# {{title}}\n"
+        note.write_text(text.replace("{{date}}", today).replace("{{title}}", today))
+    return note
+
+
+def upsert(lines: list[str], session: str, entry: str) -> list[str]:
+    marker = f"(claude:{session})"
+    for i, line in enumerate(lines):
+        if marker in line:
+            lines[i] = entry
+            return lines
+
+    if HEADING not in lines:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        return lines + ["", HEADING, "", entry]
+
+    # Append to the section: after its last non-blank line, before whatever
+    # heading follows it.
+    start = lines.index(HEADING) + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("#")), len(lines))
+    at = end
+    while at > start and not lines[at - 1].strip():
+        at -= 1
+    if at == start:
+        return lines[:start] + ["", entry] + lines[at:]
+    return lines[:at] + [entry] + lines[at:]
+
+
+def transcript_cwd(transcript: Path) -> str:
+    with transcript.open("rb") as f:
+        for line in f:
+            found = re.search(rb'"cwd":"([^"]+)"', line)
+            if found:
+                return found.group(1).decode()
+    return ""
+
+
+def log(session: str, transcript: Path, cwd: str, when: datetime.datetime) -> None:
+    project = Path(cwd).name or "?"
+    title = re.sub(r"[\[\]\n]", " ", session_title(transcript)).strip()
+    entry = f"- {when:%H:%M} {project} · [{title}](claude:{session})"
+
+    # Several agents can finish at the same moment; serialise the rewrite.
+    lock_path = Path("~/.cache/claude-session-log.lock").expanduser()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        note = daily_note(f"{when:%Y-%m-%d}")
+        before = note.read_text()
+        lines = upsert(before.split("\n"), session, entry)
+        if lines[-1] != "":
+            lines.append("")
+        after = "\n".join(lines)
+        # An untouched file keeps its mtime, so an editor holding the note
+        # open is not told it changed on disk.
+        if after != before:
+            tmp = note.with_suffix(".md.tmp")
+            tmp.write_text(after)
+            tmp.replace(note)
+
+
+def scan() -> None:
+    """Logs every session active today, from the transcripts themselves.
+
+    Covers sessions the hook never fired for: ones started before it was
+    installed, or interrupted before they finished a turn.
+    """
+    today = datetime.date.today()
+    active = []
+    for transcript in Path("~/.claude/projects").expanduser().glob("*/*.jsonl"):
+        when = datetime.datetime.fromtimestamp(transcript.stat().st_mtime)
+        if when.date() == today:
+            active.append((when, transcript))
+    for when, transcript in sorted(active):
+        log(transcript.stem, transcript, transcript_cwd(transcript), when)
+
+
+def main() -> None:
+    if sys.argv[1:] == ["--scan"]:
+        return scan()
+
+    event = json.load(sys.stdin)
+    transcript = Path(event.get("transcript_path") or "")
+    # One-shot `claude -p --no-session-persistence` calls leave no transcript
+    # and are not conversations worth coming back to.
+    if not transcript.is_file():
+        return
+    log(event["session_id"], transcript, event.get("cwd") or os.getcwd(), datetime.datetime.now())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass

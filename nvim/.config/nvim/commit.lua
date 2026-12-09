@@ -15,6 +15,10 @@ vim.opt.colorcolumn = '50,72'
 
 vim.cmd.colorscheme 'tokyonight-moon'
 
+-- Same leader as the full config, so <leader>cp proofreads here too.
+vim.g.mapleader = ' '
+require('proofread').setup()
+
 vim.api.nvim_create_autocmd('FileType', {
   pattern = { 'gitcommit', 'gitrebase' },
   callback = function() pcall(vim.treesitter.start) end,

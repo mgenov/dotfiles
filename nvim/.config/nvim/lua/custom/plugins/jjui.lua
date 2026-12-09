@@ -4,7 +4,8 @@ local function open_jjui()
   local window = vim.api.nvim_get_current_win()
   local buffer = vim.api.nvim_get_current_buf()
 
-  vim.api.nvim_win_set_height(window, math.floor(vim.o.lines * 0.8))
+  -- The split sits at the bottom of the screen, so it grows upwards.
+  vim.api.nvim_win_resize(window, -1, math.floor(vim.o.lines * 0.8), { anchor = 'bottom' })
   vim.fn.termopen('jjui', {
     on_exit = function()
       vim.schedule(function()
