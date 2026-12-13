@@ -1,7 +1,16 @@
 #!/usr/bin/env sh
 
-# Layout
-yabai -m config layout bsp          # binary space partitioning (auto-tiles)
+# Layout: stack — every managed window fills the screen and new ones pile on
+# top. On a single laptop display the work is one-app-at-a-time anyway, and
+# under bsp each extra window (a second Excel sheet, a Word doc) re-split the
+# tree and shuffled everything else. Side-by-side is opt-in per window via
+# bin/yabai-half (Hyper-w u / i).
+yabai -m config layout stack
+
+# The chat space (Slack + Viber) is the one place two apps should always be
+# visible together. Spaces are addressed by Mission Control index, so this
+# follows the position, not the apps — update it if the spaces get reordered.
+yabai -m config --space 3 layout bsp 2>/dev/null
 
 # Gaps
 yabai -m config window_gap 10
@@ -39,6 +48,11 @@ yabai -m rule --add app="^Dia$" manage=on
 # partial flashing that only a show/hide (full redraw) clears. Floating means
 # yabai never resizes/moves it, so it never flashes. Launch via `emu` (bin/emu).
 yabai -m rule --add app="^qemu-system-aarch64$" manage=off
+
+# `rule --add` only affects windows created afterwards. Re-evaluate the rules
+# against windows that are already open, otherwise a yabai restart pulls the
+# Preview/Finder windows on screen into the layout.
+yabai -m rule --apply
 
 # JetBrains dialogs (Merge, Commit, Settings, Find, ...) are top-level Swing
 # windows that report as AXStandardWindow — identical to the main editor — so

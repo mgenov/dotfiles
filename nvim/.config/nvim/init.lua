@@ -188,10 +188,30 @@ vim.keymap.set('t', '<Esc><Esc>', '<C-\\><C-n>', { desc = 'Exit terminal mode' }
 --  Use CTRL+<hjkl> to switch between windows
 --
 --  See `:help wincmd` for a list of all window commands
-vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
-vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
-vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
-vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
+local mcursor_ns = vim.api.nvim_create_namespace 'nvim.multicursor'
+
+-- Returns true when there were multicursors to clear in the current buffer.
+local function clear_multicursors()
+  if #vim.api.nvim_buf_get_extmarks(0, mcursor_ns, 0, -1, { limit = 1 }) == 0 then return false end
+  vim.api.nvim_buf_clear_namespace(0, mcursor_ns, 0, -1)
+  return true
+end
+
+-- Moves between nvim splits; at the outermost split the move continues into
+-- the neighbouring Rex pane. Rex hands ctrl+h/j/k/l to nvim while it runs in
+-- the pane, so nvim has to pass the move back.
+for key, dir in pairs { h = 'left', j = 'down', k = 'up', l = 'right' } do
+  vim.keymap.set('n', '<C-' .. key .. '>', function()
+    -- <C-l> is also nvim's own key for clearing multicursors, so that comes
+    -- first while there are any.
+    if key == 'l' and clear_multicursors() then return end
+    local win = vim.api.nvim_get_current_win()
+    vim.cmd.wincmd(key)
+    if win == vim.api.nvim_get_current_win() and vim.env.REX_SESSION then
+      vim.system { 'rex', 'focus', dir }
+    end
+  end, { desc = 'Focus ' .. dir .. ' (split or Rex pane)' })
+end
 vim.keymap.set('i', 'jk', '<Esc>')
 vim.keymap.set('i', '<C-c>', '<Esc>')
 vim.keymap.set("n", "<leader>ee", "oif err != nil {<CR>return err<CR>}<Esc>ki", { desc = "Go: Insert error check" })
@@ -365,12 +385,12 @@ require('lazy').setup({
       }
 
       local actions = require('vcsigns.actions')
-      vim.keymap.set('n', ']c', function() actions.hunk_next(0, vim.v.count1) end, { desc = 'Next VCS hunk' })
-      vim.keymap.set('n', '[c', function() actions.hunk_prev(0, vim.v.count1) end, { desc = 'Previous VCS hunk' })
-      vim.keymap.set('n', '<leader>hp', function() actions.toggle_hunk_diff(0) end, { desc = 'Preview VCS hunk' })
-      vim.keymap.set('n', '<leader>hu', function() actions.hunk_undo(0) end, { desc = 'Undo VCS hunk' })
-      vim.keymap.set('v', '<leader>hu', function() actions.hunk_undo(0) end, { desc = 'Undo VCS hunks' })
-      vim.keymap.set('n', '<leader>hv', function() actions.diffview(0) end, { desc = 'View VCS diff' })
+      vim.keymap.set('n', ']c', function() actions.hunk_next { count = vim.v.count1 } end, { desc = 'Next VCS hunk' })
+      vim.keymap.set('n', '[c', function() actions.hunk_prev { count = vim.v.count1 } end, { desc = 'Previous VCS hunk' })
+      vim.keymap.set('n', '<leader>hp', function() actions.toggle_hunk_diff() end, { desc = 'Preview VCS hunk' })
+      vim.keymap.set('n', '<leader>hu', function() actions.hunk_undo() end, { desc = 'Undo VCS hunk' })
+      vim.keymap.set('v', '<leader>hu', function() actions.hunk_undo() end, { desc = 'Undo VCS hunks' })
+      vim.keymap.set('n', '<leader>hv', function() actions.diffview() end, { desc = 'View VCS diff' })
     end,
   },
 

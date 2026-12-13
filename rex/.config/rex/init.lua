@@ -34,8 +34,8 @@ for key, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
     end,
   })
   rex.bind("ctrl+[Key" .. key .. "]", "nav_" .. dir)
-  -- Unconditional variant: the way out of a pane while nvim has the keyboard,
-  -- since nvim does not pass the key on at its outermost split.
+  -- Unconditional variant: leaves the pane at once. The plain key goes through
+  -- every nvim split first, and nvim calls `rex focus` only at the outermost.
   rex.bind("ctrl+shift+[Key" .. key .. "]", "pane.focus", { direction = dir })
 end
 
