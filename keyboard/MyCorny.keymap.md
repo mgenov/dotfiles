@@ -121,6 +121,7 @@ Nxt  Hue- Sat- Val-           F10  ·   ·   ·
 - [ ] **hyper + space** → app launcher (кутре + десен home палец), после буква:
   - [x] `j` kitty · [ ] `k` Arc · [ ] `o` Obsidian · [ ] `i` IntelliJ
   - [x] `a` Android Studio · [ ] `s` Slack · [ ] `m` Spotify · [ ] `v` Viber · [ ] `n` нов Arc
+  - [ ] `r` Skim (отворените справки)
 - [ ] **hyper + w** → yabai: `h/j/k/l` фокус, `y/o` swap, `f` fullscreen, `t` float, `e` balance, `r` rotate
 - [ ] **hyper + s** → мишка: `h/j/k/l` движение, `f/d/a` клик, `u/i` скрол, `e` precision. _← провери дали h j k l са удобни със закотвено кутре_
 - [ ] **hyper + t** → tmux switcher (tm-switch)
