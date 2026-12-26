@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# rex-ref — Karabiner-callable. Focus Rex and open the `ref` picker.
+#
+# The picker gets a session of its own, "ref": from outside a Rex terminal
+# there is no way to ask which session is on screen, so it cannot be opened as
+# a tab there. When the picker ends, Rex steps back to wherever focus was
+# before and the session is removed.
+#
+# Karabiner runs shell commands with a bare environment, so the rex binary is
+# named by its full path; Rex only puts it on PATH inside its own terminals.
+
+set -e
+
+REX="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+
+# The one connected Rex app; its actions are what moves the visible session.
+app() {
+    "$REX" client ls --json | /usr/bin/jq -er 'first(.clients[] | select((.info.kind // .kind) == "app") | .client_id)'
+}
+
+# Runs inside the session: pick, go back, then remove the session, which Rex
+# would otherwise keep around empty.
+if [ "$1" = "--inside" ]; then
+    "$HOME/bin/ref" || true
+    "$REX" -C "$(app)" do client.navigate.back || true
+    exec "$REX" kill "$REX_SESSION"
+fi
+
+open -a Rex
+
+# Pressing the key again returns to a picker that is still open.
+session=$("$REX" ls --json | /usr/bin/jq -r 'first(.sessions[] | select(.label == "ref") | .session_id) // empty')
+# Closing the picker's tab by hand leaves the session without a terminal.
+if [ -n "$session" ] && ! "$REX" capture -s "$session" >/dev/null 2>&1; then
+    "$REX" kill "$session"
+    session=
+fi
+if [ -z "$session" ]; then
+    session=$("$REX" new ref --json -c "$HOME" -- "$HOME/bin/rex-ref" --inside | /usr/bin/jq -er '.session_id')
+fi
+"$REX" -C "$(app)" do session.select session_id="$session"

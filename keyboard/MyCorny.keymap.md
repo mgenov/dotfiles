@@ -124,6 +124,7 @@ Nxt  Hue- Sat- Val-           F10  ·   ·   ·
 - [ ] **hyper + w** → yabai: `h/j/k/l` фокус, `y/o` swap, `f` fullscreen, `t` float, `e` balance, `r` rotate
 - [ ] **hyper + s** → мишка: `h/j/k/l` движение, `f/d/a` клик, `u/i` скрол, `e` precision. _← провери дали h j k l са удобни със закотвено кутре_
 - [ ] **hyper + t** → tmux switcher (tm-switch)
+- [ ] **hyper + r** → търсене в `~/Documents/Reference` (`ref`): книга, глава или регистър → Skim на страницата; `Tab` = целия текст, `Shift+Tab` = обратно
 - [ ] **hyper + g** → screenshot на регион в клипборда
 - [ ] **hyper + ,** / **hyper + .** → предишен / следващ таб в Arc
 

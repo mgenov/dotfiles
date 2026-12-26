@@ -26,7 +26,8 @@ Each top-level directory is a stow package. Its contents mirror the target paths
 
 ```sh
 # 1. install prerequisites
-brew install stow alacritty kitty helix neovim tmux yazi lazygit git-delta
+brew install stow alacritty kitty helix neovim tmux yazi lazygit git-delta fzf
+brew install --cask skim
 
 # 2. clone this repo
 git clone <REMOTE_URL> ~/dotfiles
@@ -88,6 +89,7 @@ Guarded by `zsh/.zshrc.local` in `.gitignore` as a safety net.
 ## Notes
 
 - `nvim-session` starts Neovim with a fixed RPC socket so Yazi can reuse the running editor.
+- `ref` (Hyper-r) finds a book, chapter or register in `~/Documents/Reference` and opens it in Skim at that page. See `ref --help`.
 - Yazi calls `nvim-open`, which opens files in the active Neovim server when available.
 
 ## Unstowing

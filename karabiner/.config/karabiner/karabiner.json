@@ -631,6 +631,27 @@
                         ]
                     },
                     {
+                        "description": "Hyper Key Reference Search (r)",
+                        "manipulators": [
+                            {
+                                "conditions": [
+                                    {
+                                        "name": "hyper",
+                                        "type": "variable_if",
+                                        "value": 1
+                                    }
+                                ],
+                                "description": "Focus Rex + open the book/register picker (bin/ref)",
+                                "from": {
+                                    "key_code": "r",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [{ "shell_command": "/Users/mgenov/bin/rex-ref" }],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "description": "Hyper Key Screenshot (g) -> region to clipboard",
                         "manipulators": [
                             {
