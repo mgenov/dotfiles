@@ -1021,7 +1021,7 @@ require('lazy').setup({
         -- See :h blink-cmp-config-keymap for defining your own keymap
         preset = 'default',
 
-        -- With auto-show off, make the ins-completion keys open the menu too, so
+        -- Where auto-show is off, make the ins-completion keys open the menu too, so
         -- <C-n> works from muscle memory instead of only <C-space>. `show` returns
         -- false when the menu is already open, so the next action in the list runs.
         ['<C-n>'] = { 'show', 'select_next', 'fallback_to_mappings' },
@@ -1038,19 +1038,24 @@ require('lazy').setup({
       },
 
       completion = {
-        -- Manual-trigger only: the menu never appears on its own, you ask for it
-        -- with <C-space> (or <C-n>/<C-p>). Keeps typing quiet and makes <CR>/<Tab>
-        -- unambiguous, at the cost of having to remember to ask.
+        -- The menu opens by itself only in the filetypes listed in
+        -- `auto_show_filetypes`. Everywhere else you ask for it with <C-space>
+        -- (or <C-n>/<C-p>), which keeps typing quiet.
+        --
+        -- The triggers stay at their defaults for every filetype, because blink
+        -- has no per-filetype triggers: elsewhere the items are fetched but not
+        -- shown, and <C-y> ignores a menu that is not on screen.
         trigger = {
-          show_on_keyword = false, -- don't pop up while typing a word
-          show_on_trigger_character = false, -- ...nor after `.`, `:`, `->`
-          show_on_insert_on_trigger_character = false, -- ...nor when entering insert right after one
-          show_on_accept_on_trigger_character = false, -- ...nor after accepting an item ending in one
-          -- Left at the default `true`: still asks the LSP in the background on
-          -- InsertEnter, so the manual <C-space> renders instantly.
+          -- Asks the LSP in the background on InsertEnter, so the menu renders
+          -- instantly.
           prefetch_on_insert = true,
         },
         menu = {
+          auto_show = function(ctx)
+            -- Languages still being learned, where seeing the options helps.
+            local auto_show_filetypes = { zig = true }
+            return auto_show_filetypes[vim.bo[ctx.bufnr].filetype] == true
+          end,
           draw = {
             -- We add 'label_description' to the columns list
             columns = { 
