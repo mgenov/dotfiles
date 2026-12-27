@@ -66,6 +66,7 @@ vim.o.exrc = true
 require('notes').setup { path = '~/work/notes' }
 require('proofread').setup()
 require('review').setup()
+require('jjreview').setup()
 
 -- Sets how neovim will display certain whitespace characters in the editor.
 --  See `:help 'list'`
