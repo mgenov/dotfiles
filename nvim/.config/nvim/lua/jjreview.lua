@@ -2,7 +2,8 @@
 --
 -- `:JJReview [jj diff args]` shows both versions of a file next to each other
 -- and lists every changed file in the quickfix window, using the difftool
--- plugin bundled with nvim. `:tabclose` ends the review.
+-- plugin bundled with nvim. The key that opened the review also closes it, as
+-- does `q` in the file list.
 local M = {}
 
 -- The open review: its tabpage and the directory holding both exported sides.
@@ -11,6 +12,10 @@ local tab, dir
 -- right) its left-hand version and its position in the quickfix list.
 local left_win, right_win
 local changed = {}
+-- The `jj diff` arguments on screen, the buffers that were already listed when
+-- the review started, and the ones entered while it was open.
+local shown_args
+local had_before, visited = {}, {}
 
 local function close()
   if tab and vim.api.nvim_tabpage_is_valid(tab) and #vim.api.nvim_list_tabpages() > 1 then
@@ -25,7 +30,22 @@ local function cleanup()
     if vim.startswith(vim.api.nvim_buf_get_name(b), dir .. '/') then pcall(vim.api.nvim_buf_delete, b, { force = true }) end
   end
   vim.fn.delete(dir, 'rf')
-  tab, dir = nil, nil
+
+  -- Files opened only for the review go away with it, unless there is still
+  -- something to lose: unsaved edits, or review comments waiting to be sent.
+  local comments = vim.api.nvim_create_namespace 'review-comments'
+  for b in pairs(visited) do
+    if
+      vim.api.nvim_buf_is_valid(b)
+      and not had_before[b]
+      and not vim.bo[b].modified
+      and #vim.fn.win_findbuf(b) == 0
+      and #vim.api.nvim_buf_get_extmarks(b, comments, 0, -1, { limit = 1 }) == 0
+    then
+      vim.api.nvim_buf_delete(b, {})
+    end
+  end
+  tab, dir, shown_args, had_before, visited = nil, nil, nil, {}, {}
 end
 
 -- Keeps the left side in step when the right window moves to another file by
@@ -63,6 +83,7 @@ local function place_list()
     width = math.max(width, vim.fn.strdisplaywidth(line))
   end
   vim.api.nvim_win_set_config(list.winid, { win = -1, split = 'left' })
+  vim.keymap.set('n', 'q', close, { buffer = vim.api.nvim_win_get_buf(list.winid), desc = 'Close the review' })
   vim.wo[list.winid].number = false
   vim.wo[list.winid].relativenumber = false
   vim.wo[list.winid].signcolumn = 'no'
@@ -106,7 +127,11 @@ function M.open(args)
     end
   end
 
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    had_before[b] = vim.bo[b].buflisted or nil
+  end
   dir = tmp
+  shown_args = args or {}
   vim.cmd 'tab split'
   tab = vim.api.nvim_get_current_tabpage()
   vim.cmd.packadd 'nvim.difftool'
@@ -120,12 +145,20 @@ function M.open(args)
   left_win = vim.fn.win_getid(vim.fn.winnr 'h')
 end
 
+-- Closes the review when it already shows these arguments, opens it otherwise.
+function M.toggle(args)
+  if tab and vim.api.nvim_get_current_tabpage() == tab and vim.deep_equal(shown_args, args or {}) then return close() end
+  M.open(args)
+end
+
 function M.setup()
   local group = vim.api.nvim_create_augroup('jj-review', { clear = true })
   vim.api.nvim_create_autocmd('BufEnter', {
     group = group,
-    callback = function()
-      if tab then vim.schedule(sync) end
+    callback = function(ev)
+      if not tab then return end
+      if vim.api.nvim_get_current_tabpage() == tab and vim.bo[ev.buf].buftype == '' then visited[ev.buf] = true end
+      vim.schedule(sync)
     end,
   })
   -- Deferred, because init.lua sends every quickfix window to the bottom.
@@ -146,8 +179,8 @@ function M.setup()
   })
 
   vim.api.nvim_create_user_command('JJReview', function(opts) M.open(opts.fargs) end, { nargs = '*', desc = 'Review a jj diff side by side' })
-  vim.keymap.set('n', '<leader>jr', function() M.open() end, { desc = 'jj [r]eview: current change' })
-  vim.keymap.set('n', '<leader>jR', function() M.open { '-r', 'trunk()..@' } end, { desc = 'jj [R]eview: stack since trunk' })
+  vim.keymap.set('n', '<leader>jr', function() M.toggle() end, { desc = 'jj [r]eview: current change' })
+  vim.keymap.set('n', '<leader>jR', function() M.toggle { '-r', 'trunk()..@' } end, { desc = 'jj [R]eview: stack since trunk' })
 end
 
 return M

@@ -382,7 +382,7 @@ require('lazy').setup({
     config = function()
       require('vcsigns').setup {
         -- Compare the working copy with its parent, the usual jj workflow.
-        target_commit = 1,
+        target_commit = 0,
       }
 
       local actions = require('vcsigns.actions')
