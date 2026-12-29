@@ -3,6 +3,11 @@
 *.bak
 *.bak.[0-9]*
 
+# emacs backup, auto-save and lock files
+*~
+\#*\#
+.\#*
+
 # lazygit runtime state
 lazygit/Library/Application Support/lazygit/state.yml
 

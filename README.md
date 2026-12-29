@@ -21,13 +21,14 @@ Each top-level directory is a stow package. Its contents mirror the target paths
 | `bin`     | `~/bin/`                                              |
 | `bazel`   | `~/` (`.bazelrc`)                                     |
 | `zsh`     | `~/` (`.zshrc`, `.zprofile`, `.zshenv`)               |
+| `emacs`   | `~/.emacs.d/init.el`                                  |
 
 ## Bootstrap on a new machine
 
 ```sh
 # 1. install prerequisites
 brew install stow alacritty kitty helix neovim tmux yazi lazygit git-delta fzf
-brew install --cask skim
+brew install --cask skim emacs-app
 
 # 2. clone this repo
 git clone <REMOTE_URL> ~/dotfiles
@@ -38,6 +39,10 @@ stow alacritty kitty helix nvim tmux rex yazi bin karabiner yabai
 
 # 4. packages that live directly under $HOME need an explicit target
 stow --target="$HOME" lazygit zsh bazel
+
+# Emacs writes packages and caches next to init.el. --no-folding links only
+# the file, so ~/.emacs.d stays a real directory outside this repo.
+stow --no-folding emacs
 
 # 5. create local overrides (see "Local overrides" section below)
 $EDITOR ~/.zshrc.local

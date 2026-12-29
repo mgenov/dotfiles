@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # emu — launch the Android emulator, detached. Default AVD: Pixel_5.
-# Single source of truth for both the CLI (`emu [avd]`) and Karabiner
-# (Hyper-space e). Floats under yabai (see yabai/.config/yabai/yabairc) to
-# avoid the GPU-surface flashing that managing/resizing the window causes.
+# Floats under yabai (see yabai/.config/yabai/yabairc) to avoid the
+# GPU-surface flashing that managing/resizing the window causes.
 set -e
 
 avd="${1:-Pixel_5}"
