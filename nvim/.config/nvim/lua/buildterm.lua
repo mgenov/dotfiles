@@ -5,6 +5,7 @@
 local M = {}
 
 local height = 12
+local window
 
 -- opts.label, when given, is echoed as a command line above the output, so
 -- callers can show a readable form of a cmd that carries long noise-reducing
@@ -19,9 +20,13 @@ function M.run(cmd, opts)
   local footer = opts.status == false and ''
     or [[ && printf '\n\033[32m✓ OK\033[0m\n' || { rc=$?; printf '\n\033[31m✗ FAILED\033[0m\n'; exit $rc; }]]
   local wrapped = header .. cmd .. footer
+  -- One output window at a time: repeated runs would otherwise pile up splits.
+  -- pcall, because the last remaining window cannot be closed.
+  if window and vim.api.nvim_win_is_valid(window) then pcall(vim.api.nvim_win_close, window, true) end
   -- jobstart turns the current buffer into the terminal, so the split must
   -- hold a fresh empty buffer rather than the source file.
   vim.cmd(('botright %dnew'):format(height))
+  window = vim.api.nvim_get_current_win()
   vim.fn.jobstart(wrapped, { term = true, cwd = opts.cwd })
   -- Closing the window would otherwise leave a hidden term:// buffer behind
   -- for every build. Wiping also stops a build that is still running.

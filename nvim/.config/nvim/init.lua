@@ -316,20 +316,7 @@ vim.api.nvim_create_user_command('LspLog', function()
   end
 end, { desc = 'Open the LSP log file' })
 
--- Run gazelle and refresh gopls so new BUILD targets are picked up immediately
-vim.keymap.set('n', '<leader>bg', function()
-  vim.notify('Running gazelle…', vim.log.levels.INFO)
-  vim.system({ 'bazel', 'run', '//:gazelle' }, { text = true }, function(out)
-    vim.schedule(function()
-      if out.code == 0 then
-        restart_gopls()
-        vim.notify('gazelle done; gopls restarted', vim.log.levels.INFO)
-      else
-        vim.notify('gazelle failed:\n' .. (out.stderr or ''), vim.log.levels.ERROR)
-      end
-    end)
-  end)
-end, { desc = '[B]azel: run [G]azelle + restart gopls' })
+require('build').setup { restart_gopls = restart_gopls }
 
 -- [[ Install `lazy.nvim` plugin manager ]]
 --    See `:help lazy.nvim.txt` or https://github.com/folke/lazy.nvim for more info
