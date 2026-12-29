@@ -273,12 +273,18 @@
                                         "value": 1
                                     }
                                 ],
-                                "description": "space+e -> launch the Android emulator (Pixel_5), detached",
                                 "from": {
                                     "key_code": "e",
                                     "modifiers": { "optional": ["any"] }
                                 },
-                                "to": [{ "shell_command": "/Users/mgenov/bin/emu" }],
+                                "to": [
+                                    {
+                                        "software_function": {
+                                            "open_application": { "bundle_identifier": "org.gnu.Emacs" }
+                                        },
+                                        "repeat": false
+                                    }
+                                ],
                                 "type": "basic"
                             },
                             {
