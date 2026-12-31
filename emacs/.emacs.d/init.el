@@ -33,6 +33,9 @@
 (menu-bar-mode 0)
 (scroll-bar-mode 0)
 
+(ido-mode 1)
+(ido-everywhere 1)
+(setq ido-enable-flex-matching t)
 
 ;; No title bar. The rounded variant keeps the frame an ordinary macOS window,
 ;; which a tiling window manager can still place and resize.
