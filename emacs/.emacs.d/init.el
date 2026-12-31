@@ -99,6 +99,22 @@ and the original stays intact for the next run."
       (text-mode))
     (switch-to-buffer buffer)))
 
+;; Shows completion candidates in a popup at the cursor that narrows as you
+;; type, instead of the static *Completions* window. It stays manual
+;; (`corfu-auto' is off): it appears only when a completion is requested, as
+;; agent-shell does after `@' and `/', or with C-M-i elsewhere.
+(use-package corfu
+  :ensure t
+  :config (global-corfu-mode))
+
+;; agent-shell draws inline code and code blocks with Org faces that inherit
+;; `shadow', which gruber-darker makes almost as dark as the background.
+(with-eval-after-load 'agent-shell-markdown
+  (set-face-attribute 'agent-shell-markdown-inline-code nil
+                      :inherit 'font-lock-constant-face)
+  (set-face-attribute 'agent-shell-markdown-source-block nil
+                      :inherit 'default))
+
 (custom-set-variables
  ;; custom-set-variables was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
