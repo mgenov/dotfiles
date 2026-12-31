@@ -33,13 +33,14 @@
 (menu-bar-mode 0)
 (scroll-bar-mode 0)
 
+
 ;; No title bar. The rounded variant keeps the frame an ordinary macOS window,
 ;; which a tiling window manager can still place and resize.
 (add-to-list 'default-frame-alist '(undecorated-round . t))
 
 ;; Same family as the terminal. The size is picked so a full-height frame shows
 ;; about as many lines as Neovim does there.
-(add-to-list 'default-frame-alist '(font . "JetBrains Mono-15"))
+(add-to-list 'default-frame-alist '(font . "JetBrains Mono-14"))
 
 ;; Relative numbers make the count for a prefix argument readable off the
 ;; margin (e.g. M-7 C-n). Limited to code and text buffers so that dired,
