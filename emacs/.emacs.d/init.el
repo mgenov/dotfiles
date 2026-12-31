@@ -10,6 +10,19 @@
 ;; warning only adds noise at startup.
 (setq warning-inhibit-types '((files missing-lexbind-cookie)))
 
+;; Packages are compiled to native code in the background after installation,
+;; and the compiler's warnings about a package's own code are not actionable
+;; here. They still go to the *Async-native-compile-log* buffer.
+(setq native-comp-async-report-warnings-errors 'silent)
+
+;; A GUI Emacs started from the Dock or a hotkey inherits the bare system PATH,
+;; not the one the login shell builds, so tools installed through nvm or
+;; Homebrew are invisible to it. This copies PATH from the shell at startup.
+(use-package exec-path-from-shell
+  :ensure t
+  :if (display-graphic-p)
+  :config (exec-path-from-shell-initialize))
+
 ;; Magit-style interface for Jujutsu. It is not in any package archive, so it
 ;; is built from its Git repository; its dependencies (magit, transient) still
 ;; come from the archives.
@@ -52,6 +65,16 @@
   :bind (("M-p" . move-text-up)
          ("M-n" . move-text-down)))
 
+;; Major modes for the languages of the main projects. These give highlighting
+;; and indentation only; a language server is started by hand with `M-x eglot'.
+(use-package markdown-mode :ensure t)
+(use-package kotlin-mode :ensure t)
+(use-package bazel :ensure t)
+(use-package go-mode
+  :ensure t
+  ;; `gofmt-before-save' is a no-op outside Go buffers.
+  :hook (before-save . gofmt-before-save))
+
 (global-set-key (kbd "C-,") #'duplicate-line)
 (global-set-key (kbd "C-c i m") #'imenu)
 
@@ -86,28 +109,11 @@ and the original stays intact for the next run."
    '("c34b1cd863f5249bfc3b86e0454368f9bb8d97ea0c5b760939933eee56ed4175"
      "e13beeb34b932f309fb2c360a04a460821ca99fe58f69e65557d6c1b10ba18c7"
      default))
- '(package-selected-packages '(## gruber-darker-theme zig-mode)))
+ '(package-selected-packages '(## agent-shell gruber-darker-theme zig-mode))
+ '(package-vc-selected-packages '((majutsu :url "https://github.com/0WD0/majutsu"))))
 (custom-set-faces
  ;; custom-set-faces was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
