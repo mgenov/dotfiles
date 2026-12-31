@@ -30,6 +30,28 @@
   :vc (:url "https://github.com/0WD0/majutsu" :rev :newest)
   :bind ("C-x j" . majutsu))
 
+(with-eval-after-load 'majutsu-log
+  ;; Keep stack views interactive, with the same revsets as jj stack/stacks.
+  (defun my/majutsu-show-revset (revset)
+    (setq-local majutsu-buffer-log-args (list (concat "--revision=" revset))
+                majutsu-buffer-log-filesets nil)
+    (majutsu-refresh-buffer))
+
+  (keymap-set majutsu-log-mode-map "j t"
+              (lambda () (interactive) (majutsu-run-jj "tug")))
+  (keymap-set majutsu-log-mode-map "j s"
+              (lambda () (interactive)
+                (my/majutsu-show-revset "reachable(@, mutable())")))
+  (keymap-set majutsu-log-mode-map "j S"
+              (lambda () (interactive)
+                (my/majutsu-show-revset "heads(mine() & mutable())")))
+  (keymap-set majutsu-log-mode-map "j f"
+              (lambda (description)
+                (interactive "Feature description: ")
+                (when (string-blank-p description)
+                  (user-error "Enter a feature description"))
+                (majutsu-run-jj "feature" "-m" description))))
+
 (tool-bar-mode 0)
 (menu-bar-mode 0)
 (scroll-bar-mode 0)
