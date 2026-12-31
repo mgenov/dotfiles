@@ -27,7 +27,8 @@
 ;; is built from its Git repository; its dependencies (magit, transient) still
 ;; come from the archives.
 (use-package majutsu
-  :vc (:url "https://github.com/0WD0/majutsu" :rev :newest))
+  :vc (:url "https://github.com/0WD0/majutsu" :rev :newest)
+  :bind ("C-x j" . majutsu))
 
 (tool-bar-mode 0)
 (menu-bar-mode 0)
