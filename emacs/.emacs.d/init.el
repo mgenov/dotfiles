@@ -1,7 +1,6 @@
 ;; -*- lexical-binding: t; -*-
 (require 'package)
-;; Appended rather than set, so the default GNU and NonGNU archives stay
-;; available: some MELPA packages depend on packages that exist only there.
+
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
 (package-initialize)
 
@@ -14,14 +13,6 @@
 ;; and the compiler's warnings about a package's own code are not actionable
 ;; here. They still go to the *Async-native-compile-log* buffer.
 (setq native-comp-async-report-warnings-errors 'silent)
-
-;; A GUI Emacs started from the Dock or a hotkey inherits the bare system PATH,
-;; not the one the login shell builds, so tools installed through nvm or
-;; Homebrew are invisible to it. This copies PATH from the shell at startup.
-(use-package exec-path-from-shell
-  :ensure t
-  :if (display-graphic-p)
-  :config (exec-path-from-shell-initialize))
 
 ;; Magit-style interface for Jujutsu. It is not in any package archive, so it
 ;; is built from its Git repository; its dependencies (magit, transient) still
@@ -52,25 +43,46 @@
                   (user-error "Enter a feature description"))
                 (majutsu-run-jj "feature" "-m" description))))
 
-(tool-bar-mode 0)
-(menu-bar-mode 0)
-(scroll-bar-mode 0)
-(tab-bar-mode 0)
+(scroll-bar-mode 0) ; Disable visible scrollbar
+(tool-bar-mode 0) ; Disable the toolbar
+(menu-bar-mode 0) ; Disable the menu bar
+(tooltip-mode 0) ; Disable tooltips
+(tab-bar-mode 0) ; Disable tabs
 
-(ido-mode 1)
-(ido-everywhere 1)
-(setq ido-enable-flex-matching t)
+(use-package vertico
+  :ensure t
+  :config (vertico-mode 1))
 
-;; Keep Ido's buffer ordering, including RET for the previous project buffer.
+(use-package orderless
+  :ensure t
+  :config
+  (setq completion-styles '(orderless basic)
+        completion-category-defaults nil
+        completion-category-overrides '((file (styles basic partial-completion orderless)))))
+
+(use-package marginalia
+  :ensure t
+  :config (marginalia-mode 1))
+
+(use-package consult
+  :ensure t
+  :demand t
+  :bind (("M-s l" . consult-line)
+         ("M-s r" . consult-ripgrep)
+         ("M-y" . consult-yank-pop)))
+
 (defun my/switch-buffer (all)
   "Switch within the project, or across projects with a prefix argument."
   (interactive "P")
-  (if-let* ((project (and (not all) (project-current)))
-            (buffers (project-buffers project)))
-      (switch-to-buffer
-       (ido-read-buffer (format "Buffer (%s): " (project-name project)) nil t
-                        (lambda (entry) (memq (cdr entry) buffers))))
-    (ido-switch-buffer)))
+  ;; Match project identity so gridhelm does not include its nested zppc project.
+  (let* ((project (and (not all) (project-current)))
+         (buffers (when project
+                    (seq-filter (lambda (buffer)
+                                  (with-current-buffer buffer (equal project (project-current))))
+                                (project-buffers project))))
+         (consult-buffer-list-function
+          (if project (lambda () (copy-sequence buffers)) #'buffer-list)))
+    (consult-buffer '(consult-source-buffer))))
 
 (keymap-global-set "C-x b" #'my/switch-buffer)
 
@@ -78,9 +90,9 @@
 ;; which a tiling window manager can still place and resize.
 (add-to-list 'default-frame-alist '(undecorated-round . t))
 
-;; Same family as the terminal. The size is picked so a full-height frame shows
 ;; about as many lines as Neovim does there.
-(add-to-list 'default-frame-alist '(font . "JetBrains Mono-13"))
+;;(add-to-list 'default-frame-alist '(font . "JetBrains Mono-13"))
+(set-face-attribute 'default nil :height 150  :font "JetBrainsMono Nerd Font")
 
 ;; Relative numbers make the count for a prefix argument readable off the
 ;; margin (e.g. M-7 C-n). Limited to code and text buffers so that dired,
@@ -124,6 +136,7 @@
 (with-eval-after-load 'project
   ;; Recognize gridhelm/zppc independently of the enclosing repository.
   (add-to-list 'project-vc-extra-root-markers "build.zig")
+  (keymap-set project-prefix-map "g" #'consult-ripgrep)
   (setq project-switch-use-entire-map t
         project-compilation-buffer-name-function #'my/compilation-buffer-name))
 

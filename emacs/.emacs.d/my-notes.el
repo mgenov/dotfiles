@@ -31,6 +31,19 @@
   (interactive)
   (my/notes-open "home.md"))
 
+(defun my/notes-find ()
+  "Pick a Markdown file by name from any project."
+  (interactive)
+  (let ((default-directory my/notes-root))
+    (my/notes-open (completing-read "Note: " (process-lines "rg" "--files" "-g" "*.md")
+                                    nil t))))
+
+(defun my/notes-search ()
+  "Search the Markdown vault with live previews."
+  (interactive)
+  (let ((consult-ripgrep-args (concat consult-ripgrep-args " --glob=*.md")))
+    (consult-ripgrep my/notes-root)))
+
 (defun my/notes-name (text)
   (let ((name (string-trim text)))
     (when (or (string-empty-p name) (string-match-p "[/\n\r]" name))
@@ -173,6 +186,8 @@
 
 (add-hook 'markdown-mode-hook #'my/notes-visit)
 (keymap-global-set "C-c n h" #'my/notes-home)
+(keymap-global-set "C-c n f" #'my/notes-find)
+(keymap-global-set "C-c n g" #'my/notes-search)
 (keymap-global-set "C-c n d" #'my/notes-daily)
 (keymap-global-set "C-c n q" #'my/notes-capture)
 (keymap-global-set "C-c n t" #'my/notes-task)
