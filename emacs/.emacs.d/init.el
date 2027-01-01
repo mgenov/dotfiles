@@ -251,4 +251,23 @@ and the original stays intact for the next run."
  )
 
 
-(global-set-key (kbd "C-c a") #'agent-shell)
+(defun my/agent-toggle ()
+  "Toggle this project's agent without falling back to another project."
+  (interactive)
+  (require 'agent-shell)
+  (unless (agent-shell-project-buffers)
+    (user-error "No agent here yet. Start one with C-c a a"))
+  (agent-shell-toggle))
+
+(defun my/agent-switch ()
+  "Choose an open agent from any project."
+  (interactive)
+  (require 'agent-shell)
+  (call-interactively #'agent-shell-switch-buffer))
+
+(keymap-global-set "C-c a"
+                   (define-keymap
+                     "a" #'agent-shell
+                     "t" #'my/agent-toggle
+                     "b" #'my/agent-switch
+                     "n" #'agent-shell-new-shell))

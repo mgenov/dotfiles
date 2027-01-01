@@ -55,6 +55,14 @@
 (defun my/notes-capture (text)
   "Append a timestamped project note without leaving the current window."
   (interactive "sCapture: ")
+  (my/notes-append "## Notes" "- " text))
+
+(defun my/notes-task (text)
+  "Add an unchecked task to today's diary."
+  (interactive "sTask: ")
+  (my/notes-append "## Tasks" "- [ ] " text))
+
+(defun my/notes-append (section prefix text)
   (setq text (string-trim text))
   (when (or (string-empty-p text) (string-match-p "[\r\n]" text))
     (user-error "Enter one line of text"))
@@ -64,7 +72,7 @@
          (existing (find-buffer-visiting (expand-file-name path my/notes-root)))
          (pending (and existing (buffer-modified-p existing)))
          (project (project-current))
-         (entry (concat "- " (format-time-string "%H:%M" now)
+         (entry (concat prefix (format-time-string "%H:%M" now)
                         (when project (format " [%s]" (project-name project)))
                         " " text)))
     (with-current-buffer (my/notes-buffer path "templates/daily.md" date date)
@@ -72,18 +80,23 @@
         (save-restriction
           (widen)
           (goto-char (point-min))
-          (unless (re-search-forward "^## Notes[ \t]*$" nil t)
+          (unless (re-search-forward (concat "^" (regexp-quote section) "[ \t]*$") nil t)
             (goto-char (point-max))
             (unless (bolp) (insert "\n"))
-            (insert "\n## Notes"))
+            (insert "\n" section))
           (let ((heading (point)))
             (if (re-search-forward "^##?[ \t]+" nil t)
                 (beginning-of-line)
               (goto-char (point-max)))
             (skip-chars-backward " \t\r\n" heading)
             (end-of-line)
-            (when (= (point) heading) (insert "\n"))
-            (insert "\n" entry)
+            ;; Reuse the blank checkbox in templates/daily.md.
+            (if (and (equal section "## Tasks")
+                     (save-excursion (beginning-of-line) (looking-at "- \\[ \\][ \t]*$")))
+                (delete-region (line-beginning-position) (point))
+              (when (= (point) heading) (insert "\n"))
+              (insert "\n"))
+            (insert entry)
             (when (eobp) (insert "\n")))))
       ;; Leave unrelated edits under the user's control.
       (if pending
@@ -162,6 +175,7 @@
 (keymap-global-set "C-c n h" #'my/notes-home)
 (keymap-global-set "C-c n d" #'my/notes-daily)
 (keymap-global-set "C-c n q" #'my/notes-capture)
+(keymap-global-set "C-c n t" #'my/notes-task)
 (keymap-global-set "C-c n c" #'my/notes-concept)
 (keymap-global-set "C-c n r" #'my/notes-resume)
 
