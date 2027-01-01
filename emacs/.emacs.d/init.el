@@ -47,7 +47,7 @@
                 (my/majutsu-show-revset "heads(mine() & mutable())")))
   (keymap-set majutsu-log-mode-map "j f"
               (lambda (description)
-                (interactive "Feature description: ")
+                (interactive "sFeature description: ")
                 (when (string-blank-p description)
                   (user-error "Enter a feature description"))
                 (majutsu-run-jj "feature" "-m" description))))
@@ -101,6 +101,67 @@
   :ensure t
   ;; `gofmt-before-save' is a no-op outside Go buffers.
   :hook (before-save . gofmt-before-save))
+
+;; Recognize nested Zig projects such as gridhelm/zppc in project.el and Eglot.
+(with-eval-after-load 'project
+  (add-to-list 'project-vc-extra-root-markers "build.zig"))
+
+(defvar-local my/build-root nil)
+(defvar-local my/build-command nil)
+(defvar-local my/test-command nil)
+
+(defun my/compile (command edit)
+  (let ((default-directory my/build-root))
+    (compile (if edit (read-shell-command "Compile: " command) command))))
+
+(define-minor-mode my/build-mode
+  "Build or test the current package.  With C-u, edit the command first."
+  :keymap (define-keymap
+            "C-c C-b" (lambda () (interactive)
+                        (my/compile my/build-command current-prefix-arg))
+            "C-c C-t" (lambda () (interactive)
+                        (my/compile my/test-command current-prefix-arg))))
+
+(defun my/bazel-package-target (dir root)
+  "Return the nearest Bazel package's :all target, scoped to ROOT."
+  ;; Avoid falling back to //:all inside unrelated subprojects.
+  (let* ((pkg (locate-dominating-file
+               dir (lambda (path)
+                     (or (file-exists-p (expand-file-name "BUILD.bazel" path))
+                         (file-exists-p (expand-file-name "BUILD" path))))))
+         (path (and pkg (expand-file-name pkg))))
+    (cond
+     ((equal dir root) "//:all")
+     ((and path (string-prefix-p root path) (not (equal path root)))
+      (concat "//" (shell-quote-argument (directory-file-name (file-relative-name path root)))
+              ":all")))))
+
+(defun my/setup-build ()
+  (let ((dir (expand-file-name default-directory))
+        (mono (expand-file-name "~/work/monorepo/"))
+        (grid (expand-file-name "~/work/gridhelm/"))
+        (zig (expand-file-name "~/work/gridhelm/zppc/")))
+    (cond
+     ((string-prefix-p zig dir)
+      (setq-local my/build-root zig
+                  my/build-command "zig build"
+                  my/test-command "zig build test"))
+     ((string-prefix-p mono dir)
+      (when (derived-mode-p 'go-mode 'go-ts-mode)
+        (setq-local process-environment (copy-sequence process-environment))
+        (setenv "GOPACKAGESDRIVER" (expand-file-name "tools/gopackagesdriver.sh" mono)))
+      (when-let* ((target (my/bazel-package-target dir mono)))
+        (setq-local my/build-root mono
+                    my/build-command (concat "bazel build " target)
+                    my/test-command (concat "bazel test " target))))
+     ((and (string-prefix-p grid dir) (derived-mode-p 'go-mode 'go-ts-mode))
+      ;; Discard the executable for main packages to avoid writing into the tree.
+      (setq-local my/build-root dir
+                  my/build-command "go build -o /dev/null ."
+                  my/test-command "go test .")))
+    (when my/build-root (my/build-mode 1))))
+
+(add-hook 'prog-mode-hook #'my/setup-build)
 
 (global-set-key (kbd "C-,") #'duplicate-line)
 (global-set-key (kbd "C-c i m") #'imenu)
