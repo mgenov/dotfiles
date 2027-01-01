@@ -61,13 +61,26 @@
 (ido-everywhere 1)
 (setq ido-enable-flex-matching t)
 
+;; Keep Ido's buffer ordering, including RET for the previous project buffer.
+(defun my/switch-buffer (all)
+  "Switch within the project, or across projects with a prefix argument."
+  (interactive "P")
+  (if-let* ((project (and (not all) (project-current)))
+            (buffers (project-buffers project)))
+      (switch-to-buffer
+       (ido-read-buffer (format "Buffer (%s): " (project-name project)) nil t
+                        (lambda (entry) (memq (cdr entry) buffers))))
+    (ido-switch-buffer)))
+
+(keymap-global-set "C-x b" #'my/switch-buffer)
+
 ;; No title bar. The rounded variant keeps the frame an ordinary macOS window,
 ;; which a tiling window manager can still place and resize.
 (add-to-list 'default-frame-alist '(undecorated-round . t))
 
 ;; Same family as the terminal. The size is picked so a full-height frame shows
 ;; about as many lines as Neovim does there.
-(add-to-list 'default-frame-alist '(font . "JetBrains Mono-14"))
+(add-to-list 'default-frame-alist '(font . "JetBrains Mono-13"))
 
 ;; Relative numbers make the count for a prefix argument readable off the
 ;; margin (e.g. M-7 C-n). Limited to code and text buffers so that dired,
@@ -103,16 +116,25 @@
   ;; `gofmt-before-save' is a no-op outside Go buffers.
   :hook (before-save . gofmt-before-save))
 
-;; Recognize nested Zig projects such as gridhelm/zppc in project.el and Eglot.
+(defun my/compilation-buffer-name (mode)
+  (if-let* ((project (project-current)))
+      (format "*%s: %s*" (downcase mode) (project-name project))
+    (format "*%s*" (downcase mode))))
+
 (with-eval-after-load 'project
-  (add-to-list 'project-vc-extra-root-markers "build.zig"))
+  ;; Recognize gridhelm/zppc independently of the enclosing repository.
+  (add-to-list 'project-vc-extra-root-markers "build.zig")
+  (setq project-switch-use-entire-map t
+        project-compilation-buffer-name-function #'my/compilation-buffer-name))
 
 (defvar-local my/build-root nil)
 (defvar-local my/build-command nil)
 (defvar-local my/test-command nil)
 
 (defun my/compile (command edit)
-  (let ((default-directory my/build-root))
+  (require 'compile)
+  (let ((default-directory my/build-root)
+        (compilation-buffer-name-function #'my/compilation-buffer-name))
     (compile (if edit (read-shell-command "Compile: " command) command))))
 
 (define-minor-mode my/build-mode
@@ -166,6 +188,11 @@
 
 (global-set-key (kbd "C-,") #'duplicate-line)
 (global-set-key (kbd "C-c i m") #'imenu)
+
+;; The installed init.el can be a symlink into the dotfiles checkout.
+(load (expand-file-name "my-notes.el"
+                        (file-name-directory (file-truename (or load-file-name buffer-file-name))))
+      nil t)
 
 ;; Version control already keeps history, so the `name~' copies only clutter
 ;; project directories.
