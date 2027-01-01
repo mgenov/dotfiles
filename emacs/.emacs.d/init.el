@@ -55,6 +55,7 @@
 (tool-bar-mode 0)
 (menu-bar-mode 0)
 (scroll-bar-mode 0)
+(tab-bar-mode 0)
 
 (ido-mode 1)
 (ido-everywhere 1)
@@ -221,3 +222,6 @@ and the original stays intact for the next run."
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  )
+
+
+(global-set-key (kbd "C-c a") #'agent-shell)
