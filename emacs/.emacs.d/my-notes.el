@@ -2,8 +2,8 @@
 
 (defvar my/notes-root (expand-file-name "~/work/notes/"))
 
-(defun my/notes-open (path &optional template date title)
-  "Show PATH alongside the current buffer, filling TEMPLATE only for new notes."
+(defun my/notes-buffer (path &optional template date title)
+  "Visit PATH without displaying it, filling TEMPLATE only for new notes."
   (let* ((file (expand-file-name path my/notes-root))
          (new (not (file-exists-p file)))
          (buffer (find-file-noselect file)))
@@ -18,6 +18,11 @@
       (when (and (not new) (not (buffer-modified-p))
                  (not (verify-visited-file-modtime buffer)))
         (revert-buffer t t t)))
+    buffer))
+
+(defun my/notes-open (path &optional template date title)
+  "Show PATH alongside the current buffer."
+  (let ((buffer (my/notes-buffer path template date title)))
     (select-window
      (or (get-buffer-window buffer)
          (display-buffer-in-side-window buffer '((side . right) (window-width . 0.45)))))))
@@ -46,6 +51,45 @@
       (let ((default-directory my/notes-root))
         (call-process scan nil nil nil "--scan")))
     (my/notes-open path "templates/daily.md" date title)))
+
+(defun my/notes-capture (text)
+  "Append a timestamped project note without leaving the current window."
+  (interactive "sCapture: ")
+  (setq text (string-trim text))
+  (when (or (string-empty-p text) (string-match-p "[\r\n]" text))
+    (user-error "Enter one line of text"))
+  (let* ((now (current-time))
+         (date (format-time-string "%F" now))
+         (path (concat "daily/" date ".md"))
+         (existing (find-buffer-visiting (expand-file-name path my/notes-root)))
+         (pending (and existing (buffer-modified-p existing)))
+         (project (project-current))
+         (entry (concat "- " (format-time-string "%H:%M" now)
+                        (when project (format " [%s]" (project-name project)))
+                        " " text)))
+    (with-current-buffer (my/notes-buffer path "templates/daily.md" date date)
+      (save-excursion
+        (save-restriction
+          (widen)
+          (goto-char (point-min))
+          (unless (re-search-forward "^## Notes[ \t]*$" nil t)
+            (goto-char (point-max))
+            (unless (bolp) (insert "\n"))
+            (insert "\n## Notes"))
+          (let ((heading (point)))
+            (if (re-search-forward "^##?[ \t]+" nil t)
+                (beginning-of-line)
+              (goto-char (point-max)))
+            (skip-chars-backward " \t\r\n" heading)
+            (end-of-line)
+            (when (= (point) heading) (insert "\n"))
+            (insert "\n" entry)
+            (when (eobp) (insert "\n")))))
+      ;; Leave unrelated edits under the user's control.
+      (if pending
+          (message "Added to %s with your unsaved edits" path)
+        (save-buffer)
+        (message "Saved to %s" path)))))
 
 (defun my/notes-concept (name)
   (interactive "sConcept: ")
@@ -117,6 +161,7 @@
 (add-hook 'markdown-mode-hook #'my/notes-visit)
 (keymap-global-set "C-c n h" #'my/notes-home)
 (keymap-global-set "C-c n d" #'my/notes-daily)
+(keymap-global-set "C-c n q" #'my/notes-capture)
 (keymap-global-set "C-c n c" #'my/notes-concept)
 (keymap-global-set "C-c n r" #'my/notes-resume)
 
