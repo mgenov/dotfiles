@@ -1,52 +1,71 @@
 ;; -*- lexical-binding: t; -*-
-(require 'package)
 
+;;; Startup and packages
+
+;; Keep Customize and package.el writes out of the symlinked init.el.
+(setq custom-file (locate-user-emacs-file "custom.el"))
+(load custom-file 'noerror 'nomessage)
+
+(require 'package)
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
 (package-initialize)
 
-(scroll-bar-mode 0) ; Disable visible scrollbar
-(tool-bar-mode 0) ; Disable the toolbar
-(menu-bar-mode 0) ; Disable the menu bar
-(tooltip-mode 0) ; Disable tooltips
-(tab-bar-mode 0) ; Disable tabs
-
-;; Emacs 31 warns about every Lisp file that lacks a lexical-binding cookie.
-;; Older packages such as gruber-darker-theme have none and still work, so the
-;; warning only adds noise at startup.
+;; Keep third-party package warnings out of startup. Native compiler logs
+;; remain available in *Async-native-compile-log*.
 (setq warning-inhibit-types '((files missing-lexbind-cookie)))
-
-;; Packages are compiled to native code in the background after installation,
-;; and the compiler's warnings about a package's own code are not actionable
-;; here. They still go to the *Async-native-compile-log* buffer.
 (setq native-comp-async-report-warnings-errors 'silent)
 
-(use-package majutsu
-  :vc (:url "https://github.com/0WD0/majutsu" :rev :newest)
-  :bind ("C-x j" . majutsu))
+;;; Appearance
 
-(with-eval-after-load 'majutsu-log
-  ;; Keep stack views interactive, with the same revsets as jj stack/stacks.
-  (defun my/majutsu-show-revset (revset)
-    (setq-local majutsu-buffer-log-args (list (concat "--revision=" revset))
-                majutsu-buffer-log-filesets nil)
-    (majutsu-refresh-buffer))
+(scroll-bar-mode 0)
+(tool-bar-mode 0)
+(menu-bar-mode 0)
+(tooltip-mode 0)
+(tab-bar-mode 0)
 
-  (keymap-set majutsu-log-mode-map "j t"
-              (lambda () (interactive) (majutsu-run-jj "tug")))
-  (keymap-set majutsu-log-mode-map "j s"
-              (lambda () (interactive)
-                (my/majutsu-show-revset "reachable(@, mutable())")))
-  (keymap-set majutsu-log-mode-map "j S"
-              (lambda () (interactive)
-                (my/majutsu-show-revset "heads(mine() & mutable())")))
-  (keymap-set majutsu-log-mode-map "j f"
-              (lambda (description)
-                (interactive "sFeature description: ")
-                (when (string-blank-p description)
-                  (user-error "Enter a feature description"))
-                (majutsu-run-jj "feature" "-m" description))))
+;; The theme file provides a theme, not a feature for require.
+(use-package gruber-darker-theme
+  :ensure t
+  :defer t
+  :init (load-theme 'gruber-darker t))
 
+;; Keep the frame tileable by the macOS window manager.
+(add-to-list 'default-frame-alist '(undecorated-round . t))
+(set-face-attribute 'default nil :height 150 :font "JetBrainsMono Nerd Font")
 
+;; Relative line numbers for code and text only.
+(setq display-line-numbers-type 'relative)
+(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(add-hook 'text-mode-hook #'display-line-numbers-mode)
+
+;;; Editing and saving
+
+(setq make-backup-files nil)
+
+;; Preserve Markdown line breaks by trimming whitespace only in code.
+(add-hook 'prog-mode-hook
+          (lambda ()
+            (add-hook 'before-save-hook #'delete-trailing-whitespace nil t)))
+
+(global-set-key (kbd "C-,") #'duplicate-line)
+(global-set-key (kbd "C-c i m") #'imenu)
+
+;; C-> selects the next match or adds a cursor on the next line.
+(use-package multiple-cursors
+  :ensure t
+  :bind (("C-S-c C-S-c" . mc/edit-lines)
+         ("C->"         . mc/mark-next-like-this)
+         ("C-<"         . mc/mark-previous-like-this)
+         ("C-c C-<"     . mc/mark-all-like-this)
+         ("C-\""        . mc/skip-to-next-like-this)
+         ("C-:"         . mc/skip-to-previous-like-this)))
+
+(use-package move-text
+  :ensure t
+  :bind (("M-p" . move-text-up)
+         ("M-n" . move-text-down)))
+
+;;; Completion and search
 
 (use-package vertico
   :ensure t
@@ -68,7 +87,14 @@
   :demand t
   :bind (("M-s l" . consult-line)
          ("M-s r" . consult-ripgrep)
-         ("M-y" . consult-yank-pop)))
+         ("M-y"   . consult-yank-pop)))
+
+;; Manual completion at point with C-M-i, also used by agent-shell.
+(use-package corfu
+  :ensure t
+  :config (global-corfu-mode))
+
+;;; Projects and buffers
 
 (defun my/switch-buffer (all)
   "Switch within the project, or across projects with a prefix argument."
@@ -85,48 +111,6 @@
 
 (keymap-global-set "C-x b" #'my/switch-buffer)
 
-;; No title bar. The rounded variant keeps the frame an ordinary macOS window,
-;; which a tiling window manager can still place and resize.
-(add-to-list 'default-frame-alist '(undecorated-round . t))
-
-;; about as many lines as Neovim does there.
-;;(add-to-list 'default-frame-alist '(font . "JetBrains Mono-13"))
-(set-face-attribute 'default nil :height 150  :font "JetBrainsMono Nerd Font")
-
-;; Relative numbers make the count for a prefix argument readable off the
-;; margin (e.g. M-7 C-n). Limited to code and text buffers so that dired,
-;; compilation and the jj log stay clean.
-(setq display-line-numbers-type 'relative)
-(add-hook 'prog-mode-hook #'display-line-numbers-mode)
-(add-hook 'text-mode-hook #'display-line-numbers-mode)
-;; Several cursors at once. With an active region `C->' adds a cursor at the
-;; next occurrence of the selected text; without one it adds a cursor on the
-;; next line.
-(use-package multiple-cursors
-  :ensure t
-  :bind (("C-S-c C-S-c" . mc/edit-lines)
-         ("C->"         . mc/mark-next-like-this)
-         ("C-<"         . mc/mark-previous-like-this)
-         ("C-c C-<"     . mc/mark-all-like-this)
-         ("C-\""        . mc/skip-to-next-like-this)
-         ("C-:"         . mc/skip-to-previous-like-this)))
-
-;; Moves the current line, or the selected lines, up and down.
-(use-package move-text
-  :ensure t
-  :bind (("M-p" . move-text-up)
-         ("M-n" . move-text-down)))
-
-;; Major modes for the languages of the main projects. These give highlighting
-;; and indentation only; a language server is started by hand with `M-x eglot'.
-(use-package markdown-mode :ensure t)
-(use-package kotlin-mode :ensure t)
-(use-package bazel :ensure t)
-(use-package go-mode
-  :ensure t
-  ;; `gofmt-before-save' is a no-op outside Go buffers.
-  :hook (before-save . gofmt-before-save))
-
 (defun my/compilation-buffer-name (mode)
   (if-let* ((project (project-current)))
       (format "*%s: %s*" (downcase mode) (project-name project))
@@ -138,6 +122,21 @@
   (keymap-set project-prefix-map "g" #'consult-ripgrep)
   (setq project-switch-use-entire-map t
         project-compilation-buffer-name-function #'my/compilation-buffer-name))
+
+;;; Languages
+
+;; Start a language server on demand with M-x eglot.
+(use-package markdown-mode :ensure t)
+(use-package kotlin-mode :ensure t)
+(use-package bazel :ensure t)
+(use-package zig-mode :ensure t :defer t)
+
+(use-package go-mode
+  :ensure t
+  ;; `gofmt-before-save' is a no-op outside Go buffers.
+  :hook (before-save . gofmt-before-save))
+
+;;; Build and test (Bazel, Go, Zig)
 
 (defvar-local my/build-root nil)
 (defvar-local my/build-command nil)
@@ -198,42 +197,39 @@
 
 (add-hook 'prog-mode-hook #'my/setup-build)
 
-(global-set-key (kbd "C-,") #'duplicate-line)
-(global-set-key (kbd "C-c i m") #'imenu)
+;;; Jujutsu (Majutsu)
 
-;; The installed init.el can be a symlink into the dotfiles checkout.
-(load (expand-file-name "my-notes.el"
-                        (file-name-directory (file-truename (or load-file-name buffer-file-name))))
-      nil t)
+(use-package majutsu
+  :vc (:url "https://github.com/0WD0/majutsu" :rev :newest)
+  :bind ("C-x j" . majutsu))
 
-;; Version control already keeps history, so the `name~' copies only clutter
-;; project directories.
-(setq make-backup-files nil)
+(with-eval-after-load 'majutsu-log
+  ;; Keep stack views interactive, with the same revsets as jj stack/stacks.
+  (defun my/majutsu-show-revset (revset)
+    (setq-local majutsu-buffer-log-args (list (concat "--revision=" revset))
+                majutsu-buffer-log-filesets nil)
+    (majutsu-refresh-buffer))
 
-;; Buffer-local and limited to code: in Markdown two trailing spaces are a
-;; line break and must survive a save.
-(add-hook 'prog-mode-hook
-          (lambda ()
-            (add-hook 'before-save-hook #'delete-trailing-whitespace nil t)))
+  (keymap-set majutsu-log-mode-map "j t"
+              (lambda () (interactive) (majutsu-run-jj "tug")))
+  (keymap-set majutsu-log-mode-map "j s"
+              (lambda () (interactive)
+                (my/majutsu-show-revset "reachable(@, mutable())")))
+  (keymap-set majutsu-log-mode-map "j S"
+              (lambda () (interactive)
+                (my/majutsu-show-revset "heads(mine() & mutable())")))
+  (keymap-set majutsu-log-mode-map "j f"
+              (lambda (description)
+                (interactive "sFeature description: ")
+                (when (string-blank-p description)
+                  (user-error "Enter a feature description"))
+                (majutsu-run-jj "feature" "-m" description))))
 
-(defun my/tutor ()
-  "Open a throwaway copy of the practice file for this configuration.
-The copy is not tied to a file, so the exercises can be edited freely
-and the original stays intact for the next run."
-  (interactive)
-  (let ((buffer (generate-new-buffer "*tutor*")))
-    (with-current-buffer buffer
-      (insert-file-contents (locate-user-emacs-file "tutor.txt"))
-      (text-mode))
-    (switch-to-buffer buffer)))
+;;; AI agents (agent-shell)
 
-;; Shows completion candidates in a popup at the cursor that narrows as you
-;; type, instead of the static *Completions* window. It stays manual
-;; (`corfu-auto' is off): it appears only when a completion is requested, as
-;; agent-shell does after `@' and `/', or with C-M-i elsewhere.
-(use-package corfu
+(use-package agent-shell
   :ensure t
-  :config (global-corfu-mode))
+  :commands (agent-shell agent-shell-new-shell))
 
 ;; agent-shell draws inline code and code blocks with Org faces that inherit
 ;; `shadow', which gruber-darker makes almost as dark as the background.
@@ -242,26 +238,6 @@ and the original stays intact for the next run."
                       :inherit 'font-lock-constant-face)
   (set-face-attribute 'agent-shell-markdown-source-block nil
                       :inherit 'default))
-
-(custom-set-variables
- ;; custom-set-variables was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- '(custom-enabled-themes '(gruber-darker))
- '(custom-safe-themes
-   '("c34b1cd863f5249bfc3b86e0454368f9bb8d97ea0c5b760939933eee56ed4175"
-     "e13beeb34b932f309fb2c360a04a460821ca99fe58f69e65557d6c1b10ba18c7"
-     default))
- '(package-selected-packages '(## agent-shell gruber-darker-theme zig-mode))
- '(package-vc-selected-packages '((majutsu :url "https://github.com/0WD0/majutsu"))))
-(custom-set-faces
- ;; custom-set-faces was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- )
-
 
 (defun my/agent-toggle ()
   "Toggle this project's agent without falling back to another project."
@@ -283,3 +259,23 @@ and the original stays intact for the next run."
                      "t" #'my/agent-toggle
                      "b" #'my/agent-switch
                      "n" #'agent-shell-new-shell))
+
+;;; Markdown notes
+
+;; The installed init.el can be a symlink into the dotfiles checkout.
+(load (expand-file-name "my-notes.el"
+                        (file-name-directory (file-truename (or load-file-name buffer-file-name))))
+      nil t)
+
+;;; Practice
+
+(defun my/tutor ()
+  "Open a throwaway copy of the practice file for this configuration.
+The copy is not tied to a file, so the exercises can be edited freely
+and the original stays intact for the next run."
+  (interactive)
+  (let ((buffer (generate-new-buffer "*tutor*")))
+    (with-current-buffer buffer
+      (insert-file-contents (locate-user-emacs-file "tutor.txt"))
+      (text-mode))
+    (switch-to-buffer buffer)))
