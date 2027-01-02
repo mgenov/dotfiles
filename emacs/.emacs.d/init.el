@@ -4,6 +4,12 @@
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
 (package-initialize)
 
+(scroll-bar-mode 0) ; Disable visible scrollbar
+(tool-bar-mode 0) ; Disable the toolbar
+(menu-bar-mode 0) ; Disable the menu bar
+(tooltip-mode 0) ; Disable tooltips
+(tab-bar-mode 0) ; Disable tabs
+
 ;; Emacs 31 warns about every Lisp file that lacks a lexical-binding cookie.
 ;; Older packages such as gruber-darker-theme have none and still work, so the
 ;; warning only adds noise at startup.
@@ -40,11 +46,7 @@
                   (user-error "Enter a feature description"))
                 (majutsu-run-jj "feature" "-m" description))))
 
-(scroll-bar-mode 0) ; Disable visible scrollbar
-(tool-bar-mode 0) ; Disable the toolbar
-(menu-bar-mode 0) ; Disable the menu bar
-(tooltip-mode 0) ; Disable tooltips
-(tab-bar-mode 0) ; Disable tabs
+
 
 (use-package vertico
   :ensure t
