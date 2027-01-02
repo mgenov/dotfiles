@@ -14,9 +14,6 @@
 ;; here. They still go to the *Async-native-compile-log* buffer.
 (setq native-comp-async-report-warnings-errors 'silent)
 
-;; Magit-style interface for Jujutsu. It is not in any package archive, so it
-;; is built from its Git repository; its dependencies (magit, transient) still
-;; come from the archives.
 (use-package majutsu
   :vc (:url "https://github.com/0WD0/majutsu" :rev :newest)
   :bind ("C-x j" . majutsu))
